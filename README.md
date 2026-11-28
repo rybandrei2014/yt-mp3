@@ -10,7 +10,7 @@ Self-hosted, savemp3-style web tool to download **best-quality audio** from YouT
 
 ## Download (no install needed)
 
-Grab the archive for your OS from the [latest release](https://github.com/rybandrei2014/yt-mp3/releases) — `yt-mp3-<version>-win64.zip`, `-macos-arm64.zip` or `-linux64.zip`. Unpack anywhere, run `yt-mp3` (`yt-mp3.exe` on Windows): the server starts and your browser opens at <http://127.0.0.1:8000>. `ffmpeg`/`ffprobe` and a JS runtime are **bundled** in the `bin/` folder — nothing else to install. Downloads land in `downloads/` next to the executable.
+Grab the archive for your OS from the [latest release](https://github.com/rybandrei2014/yt-mp3/releases) — `yt-mp3-<version>-win64.zip`, `-macos-arm64.zip` or `-linux64.zip`. Unpack anywhere, run `yt-mp3` (`yt-mp3.exe` on Windows): the server starts and your browser opens at <http://127.0.0.1:8042>. `ffmpeg`/`ffprobe` and a JS runtime are **bundled** in the `bin/` folder — nothing else to install. Downloads land in `downloads/` next to the executable.
 
 First launch caveats (binaries are unsigned):
 
@@ -29,7 +29,7 @@ To cut a release: `git tag v0.1.0; git push --tags` — GitHub Actions builds al
 
 ```powershell
 .\run.ps1        # or run.cmd — auto-creates .venv, installs from requirements.lock, starts server
-# open http://127.0.0.1:8000
+# open http://127.0.0.1:8042
 ```
 
 Manual:
@@ -52,10 +52,12 @@ Optional `config.json` (see `config.example.json`), all keys optional:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `port` | `8000` | listen port on `127.0.0.1` |
+| `port` | `8042` | listen port on `127.0.0.1` (change it if something else already uses it — the app says so at startup) |
 | `max_concurrent` | `2` | parallel download jobs |
-| `download_dir` | `downloads` | where audio lands; may be absolute (e.g. `"G:\\yt-mp3"`) |
+| `download_dir` | `downloads` | where audio + caches land; may be absolute or use `~` (e.g. `"G:\\yt-mp3"`, `"/Volumes/LaCie/yt-mp3"`, `"~/Music/yt-mp3"`) |
 | `browser` | none | read cookies from this browser (`"firefox"`, `"chrome"`, …) — only needed if YouTube blocks your IP |
+
+**Keeping music off your internal SSD:** point `download_dir` at your external drive and everything follows it — downloads, trim previews, cover and lyrics caches. The resolved data folder is printed at startup. If the drive is unmounted or read-only, the app says so clearly and exits instead of writing to the wrong disk. The `YTMP3_DOWNLOAD_DIR` environment variable overrides the setting without editing the file.
 
 ## Quality options
 

@@ -1,7 +1,7 @@
 {
   "browser": "firefox",
   "max_concurrent": 2,
-  "port": 8000,
+  "port": 8042,
   "download_dir": "G:\\yt-mp3",
   "synth_tags": false
 }

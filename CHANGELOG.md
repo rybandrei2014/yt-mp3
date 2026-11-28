@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Release notes for GitHub Releases are taken from the matching `## [vX.Y.Z]` section below (see `.github/workflows/release.yml`).
 
+## [Unreleased]
+
+### Changed
+
+- Default port is now **8042** (`http://127.0.0.1:8042`) — `8000` is the favorite port of every other dev tool and was frequently already taken. Keep the old URL if you have bookmarks by putting `"port": 8000` in `config.json`. If the port is in use, the app now says so at startup instead of dying with a raw "address already in use" error.
+
+### Added
+
+- The data folder is fully configurable for external drives: `download_dir` in `config.json` now accepts `~` paths (e.g. `"~/Music/yt-mp3"`, `"/Volumes/LaCie/yt-mp3"`, `"G:\\yt-mp3"`), the `YTMP3_DOWNLOAD_DIR` environment variable overrides it without editing the file, and the resolved data folder is printed at startup. Everything lives under it — downloads, trim previews, cover and lyrics caches.
+
+### Fixed
+
+- When the configured data folder is unavailable (drive unplugged, NTFS/other read-only disk), the app now exits at startup with a clear message pointing to the setting, instead of a raw traceback.
+- Hidden `._Song.opus` metadata files that macOS creates next to every file on exFAT/FAT drives no longer appear as empty phantom rows in the library.
+
 ## [v0.5.0] - 2026-10-27
 
 ### Added

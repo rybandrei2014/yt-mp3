@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -40,7 +41,7 @@ if BIN_DIR.is_dir():
 DEFAULT_CONFIG = {
     "browser": None,
     "max_concurrent": 2,
-    "port": 8000,
+    "port": 8042,
     "download_dir": "downloads",
     "synth_tags": False,
 }
@@ -56,10 +57,51 @@ def load_config() -> dict:
 
 CONFIG = load_config()
 
-DOWNLOADS_DIR = Path(CONFIG["download_dir"])
-if not DOWNLOADS_DIR.is_absolute():
-    DOWNLOADS_DIR = BASE_DIR / DOWNLOADS_DIR
-DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+def resolve_download_dir() -> Path:
+    # Data dir precedence: YTMP3_DOWNLOAD_DIR env var > config.json "download_dir" > "downloads".
+    # "~" and $VARS expand, so an external drive works on every OS
+    # (e.g. "/Volumes/LaCie/yt-mp3" on macOS, "G:\\yt-mp3" or "~\\Music\\yt-mp3" on Windows).
+    raw = os.environ.get("YTMP3_DOWNLOAD_DIR") or CONFIG["download_dir"] or DEFAULT_CONFIG["download_dir"]
+    path = Path(os.path.expanduser(os.path.expandvars(str(raw))))
+    if not path.is_absolute():
+        path = BASE_DIR / path
+    try:
+        # mkdir only fails early on an unmounted drive (on macOS the /Volumes parent is
+        # root-owned; on Windows the missing G:\ volume aborts the create) - that is
+        # exactly when we want the clear error below, not a stray folder on the wrong disk.
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        sys.exit(
+            f"ERROR: cannot use download_dir {path} ({exc.strerror}). "
+            "Is the drive mounted and writable? Fix \"download_dir\" in config.json "
+            "or the YTMP3_DOWNLOAD_DIR environment variable."
+        )
+    if not os.access(path, os.W_OK | os.X_OK):
+        sys.exit(
+            f"ERROR: download_dir {path} is not writable (read-only format? NTFS is read-only "
+            "on macOS). Fix \"download_dir\" in config.json or the YTMP3_DOWNLOAD_DIR "
+            "environment variable."
+        )
+    return path
+
+
+def ensure_port_free(port: int) -> None:
+    # uvicorn only logs a raw "[Errno 48/98] address already in use" and exits; dev ports
+    # are commonly taken (8000 was), so fail with a message that says what to do.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError as exc:
+            sys.exit(
+                f"ERROR: port {port} is already in use ({exc.strerror}). "
+                "Another yt-mp3 may still be running - quit it, or set another "
+                "\"port\" in config.json."
+            )
+
+
+DOWNLOADS_DIR = resolve_download_dir()
+print(f"Data dir: {DOWNLOADS_DIR}")
 PREVIEW_DIR = DOWNLOADS_DIR / ".previews"
 COVER_DIR = DOWNLOADS_DIR / ".covers"
 LYRICS_DIR = DOWNLOADS_DIR / ".lyrics"
@@ -914,9 +956,14 @@ def file_id(path: Path) -> str:
     return hashlib.sha1(path.name.encode("utf-8")).hexdigest()[:12]
 
 
+def _is_audio_entry(f: Path) -> bool:
+    # "._<name>" AppleDouble metadata siblings (macOS on exFAT/FAT drives) are not tracks.
+    return f.is_file() and f.suffix.lower() in AUDIO_EXTS and not f.name.startswith("._")
+
+
 def resolve_file(fid: str) -> Path | None:
     for f in DOWNLOADS_DIR.iterdir():
-        if f.is_file() and f.suffix.lower() in AUDIO_EXTS and file_id(f) == fid:
+        if _is_audio_entry(f) and file_id(f) == fid:
             return f
     return None
 
@@ -944,10 +991,7 @@ def search_key(name: str) -> str:
 @app.get("/api/library")
 def library(after: str | None = None, limit: int = 200, q: str | None = None):
     limit = max(1, min(limit, 500))
-    files = sorted(
-        (f for f in DOWNLOADS_DIR.iterdir() if f.is_file() and f.suffix.lower() in AUDIO_EXTS),
-        key=lambda p: p.name.lower(),
-    )
+    files = sorted((f for f in DOWNLOADS_DIR.iterdir() if _is_audio_entry(f)), key=lambda p: p.name.lower())
     if q:
         needle = search_key(q).strip()
         files = [f for f in files if needle in search_key(f.name)]
@@ -1476,6 +1520,7 @@ if __name__ == "__main__":
     if not shutil.which("ffmpeg"):
         print("WARNING: ffmpeg not found on PATH - m4a/mp3 conversion will fail")
     port = int(CONFIG["port"])
+    ensure_port_free(port)
     if FROZEN:
         import webbrowser
         threading.Timer(1.0, webbrowser.open, args=(f"http://127.0.0.1:{port}",)).start()

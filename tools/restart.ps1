@@ -7,7 +7,7 @@ $python = Join-Path $root ".venv\Scripts\python.exe"
 if (-not (Test-Path -LiteralPath $python)) { throw "no .venv - run .\run.ps1 first" }
 $pidFile = Join-Path $root ".server.pid"
 
-$port = 8000
+$port = 8042
 $cfg = Join-Path $root "config.json"
 if (Test-Path -LiteralPath $cfg) {
     try { $port = [int]((Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json).port) } catch {}

@@ -6,7 +6,7 @@ Self-hosted, savemp3-style web tool to download best-quality audio from YouTube 
 
 ```powershell
 .\run.ps1        # or run.cmd — auto-creates .venv, installs from requirements.lock, starts server
-# server: http://127.0.0.1:8000
+# server: http://127.0.0.1:8042 (default port; "port" in config.json overrides; startup pre-check exits with a clear message if the port is taken)
 ```
 
 Manual: `python -m venv .venv && .venv\Scripts\pip install --pre -r requirements.lock && .venv\Scripts\python app.py`
@@ -108,13 +108,13 @@ Measured on real tracks from the user's library (15 tracks, 2026-10): lrclib 10 
 - Progress: yt-dlp `progress_hooks` mutate the `Job` dataclass; SSE endpoint polls `job.snapshot()` every 0.5s.
 - Cookies: only when `config.json` sets `"browser"` (e.g. `"firefox"`) → `cookiesfrombrowser`. Default is none (localhost + own IP usually works).
 - Temp hygiene: trim previews live in `downloads/.previews/` (hidden dir); `sweep_temp_files()` runs at startup and before each preview, deleting all previews + stray `*.part`/`*.ytdl`/`*.cut.*` in `downloads/`. Only the newest preview ever exists. `downloads/.covers/` and `downloads/.lyrics/` are persistent caches, never swept (`.lyrics` keeps fetched lyrics so a re-download does no extra HTTP).
-- Keep everything relative to `BASE_DIR` (portability); no absolute paths — EXCEPT `download_dir` in `config.json`, which may be absolute (e.g. `"G:\\yt-mp3"`) to keep downloads/previews off the app's drive. Relative values resolve against `BASE_DIR`.
+- Keep everything relative to `BASE_DIR` (portability); no absolute paths — EXCEPT `download_dir` in `config.json`, which may be absolute or `~`-prefixed (e.g. `"G:\\yt-mp3"`, `"/Volumes/LaCie/yt-mp3"`) to keep downloads/previews/caches off the app's drive. Relative values resolve against `BASE_DIR`; env vars expand; `YTMP3_DOWNLOAD_DIR` overrides the config value; `resolve_download_dir()` exits with a clear startup message when the folder can't be created/written (external drive unmounted) — never let it fail with a bare traceback.
 
 ## Verifying changes
 
 ```powershell
 # health + full round-trip (preview → download → probe file):
-Invoke-WebRequest http://127.0.0.1:8000/api/health
+Invoke-WebRequest http://127.0.0.1:8042/api/health
 # then POST /api/download {"url":"https://www.youtube.com/watch?v=jNQXAC9IVRw","quality":"opus"}
 ffprobe -v quiet -show_streams "downloads\<file>.opus" | Select-String codec_name   # expect opus + format ogg
 .\.venv\Scripts\python.exe -c "from mutagen.oggopus import OggOpus; t=OggOpus(r'downloads\<file>.opus').tags; print('METADATA_BLOCK_PICTURE' in t, t.get('title'))"

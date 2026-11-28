@@ -94,7 +94,7 @@ jobs:
             $ok = $false
             foreach ($i in 1..20) {
               Start-Sleep -Seconds 2
-              try { $h = Invoke-RestMethod http://127.0.0.1:8000/api/health; $ok = $true; break } catch {}
+              try { $h = Invoke-RestMethod http://127.0.0.1:8042/api/health; $ok = $true; break } catch {}
             }
             if (-not $ok) { throw "server did not come up" }
             $h | ConvertTo-Json -Compress

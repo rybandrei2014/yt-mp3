@@ -47,11 +47,44 @@ DEFAULT_CONFIG = {
 }
 
 
+def user_config_dir() -> Path:
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    elif os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or Path.home())
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / "yt-mp3"
+
+
+CONFIG_FILE: Path | None = None
+
+
 def load_config() -> dict:
+    # Precedence: YTMP3_CONFIG (explicit file) > config.json next to the program
+    # (portable override / dev) > per-user config dir (installed .app: survives
+    # reinstall - the copy next to the exe lives inside the bundle) > defaults.
+    global CONFIG_FILE
     cfg = dict(DEFAULT_CONFIG)
-    cfg_file = BASE_DIR / "config.json"
-    if cfg_file.exists():
-        cfg.update(json.loads(cfg_file.read_text(encoding="utf-8")))
+    env = os.environ.get("YTMP3_CONFIG")
+    if env:
+        cfg_file = Path(os.path.expanduser(os.path.expandvars(env)))
+        candidates = [cfg_file]
+    else:
+        candidates = [BASE_DIR / "config.json"]
+        if FROZEN:
+            candidates.append(user_config_dir() / "config.json")
+    for candidate in candidates:
+        if env and not candidate.exists():
+            sys.exit(f"ERROR: YTMP3_CONFIG points at {candidate}, which does not exist.")
+        if not candidate.exists():
+            continue
+        try:
+            cfg.update(json.loads(candidate.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            sys.exit(f"ERROR: cannot read config {candidate} ({exc}). Fix or delete the file.")
+        CONFIG_FILE = candidate
+        break
     return cfg
 
 
@@ -101,6 +134,7 @@ def ensure_port_free(port: int) -> None:
 
 
 DOWNLOADS_DIR = resolve_download_dir()
+print(f"Config file: {CONFIG_FILE or f'none - defaults (user config: {user_config_dir() / 'config.json'})'}")
 print(f"Data dir: {DOWNLOADS_DIR}")
 PREVIEW_DIR = DOWNLOADS_DIR / ".previews"
 COVER_DIR = DOWNLOADS_DIR / ".covers"

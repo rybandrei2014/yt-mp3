@@ -6,6 +6,10 @@ Release notes for GitHub Releases are taken from the matching `## [vX.Y.Z]` sect
 
 ## [Unreleased]
 
+### Added
+
+- The configuration file is no longer locked inside the app bundle. The installed app now reads `config.json` from `~/Library/Application Support/yt-mp3/` (macOS), `%APPDATA%\yt-mp3\` (Windows) or `~/.config/yt-mp3/` (Linux), so your custom paths survive reinstalls and updates; a `config.json` next to the program still wins as a per-install override, and `YTMP3_CONFIG` can point at any file. The startup banner prints which config file was loaded.
+
 ### Changed
 
 - Default port is now **8042** (`http://127.0.0.1:8042`) — `8000` is the favorite port of every other dev tool and was frequently already taken. Keep the old URL if you have bookmarks by putting `"port": 8000` in `config.json`. If the port is in use, the app now says so at startup instead of dying with a raw "address already in use" error.

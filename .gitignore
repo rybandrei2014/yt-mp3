@@ -6,3 +6,5 @@ build
 dist
 .server.pid
 bin/
+.DS_Store
+.pyi-cache/

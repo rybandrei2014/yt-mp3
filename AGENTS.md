@@ -18,7 +18,7 @@ Runtime deps on PATH: `ffmpeg` (required for opus/m4a/mp3), a JS runtime — `no
 ```
 app.py               FastAPI backend + yt-dlp Python API + in-process job manager
 static/index.html    single-page UI (vanilla JS, SSE progress)
-config.json          optional (see config.example.json): browser cookies, port, max_concurrent, download_dir, synth_tags — GITIGNORED (personal), never commit
+config.json          optional (see config.example.json): browser cookies, port, max_concurrent, download_dir, synth_tags — GITIGNORED (personal), never commit; for the installed app load order is YTMP3_CONFIG > next-to-program > per-user dir (macOS ~/Library/Application Support/yt-mp3, win %APPDATA%, linux $XDG_CONFIG_HOME) so reinstalls keep settings; startup prints the loaded file
 CHANGELOG.md         Keep a Changelog sections; the `## [vX.Y.Z]` block matching the tag becomes the GitHub Release body
 icon.ico             Windows exe icon (generated from static/icon.png; regenerate: .venv\Scripts\python.exe tools\make_icons.py — needs Pillow)
 tools/make_icons.py  regenerates icon.ico; macOS icon.icns is built in CI (sips+iconutil from static/icon.png); static/icon.png also serves as browser favicon
@@ -36,7 +36,7 @@ Release notes come from `CHANGELOG.md`: add a `## [vX.Y.Z] - YYYY-MM-DD` block (
 
 `git tag vX.Y.Z && git push --tags` → CI (`.github/workflows/release.yml`) per OS: downloads ffmpeg+ffprobe (BtbN builds for win/linux; ffmpeg.martin-riedl.de for macos-arm64) and quickjs-ng `qjs` binary (pinned `QJS_VERSION`) into `bin/`, runs `pyinstaller yt-mp3.spec`, copies `bin/` into `dist/yt-mp3/`, smoke-tests the frozen exe (`/api/health` must report bundled ffmpeg + quickjs), zips to GitHub Release.
 
-Frozen-app gotchas (app.py top): `BASE_DIR` = exe dir (writable: config.json, downloads), `APP_DIR` = `sys._MEIPASS` (bundled static/), `BASE_DIR/bin` is prepended to `PATH` so `shutil.which`/`detect_js_runtimes` find the bundled binaries; browser auto-opens only when frozen. Local build: `.\.venv\Scripts\pyinstaller.exe --noconfirm yt-mp3.spec` (output in `dist/`, gitignored).
+Frozen-app gotchas (app.py top): `BASE_DIR` = exe dir (writable: portable config.json, downloads — inside the macOS .app that is `Contents/Resources/app/`, which is why `load_config()` also falls back to the **per-user config** `~/Library/Application Support/yt-mp3/config.json` — reinstalls keep settings), `APP_DIR` = `sys._MEIPASS` (bundled static/), `BASE_DIR/bin` is prepended to `PATH` so `shutil.which`/`detect_js_runtimes` find the bundled binaries; browser auto-opens only when frozen. Local build: `.\.venv\Scripts\pyinstaller.exe --noconfirm yt-mp3.spec` (output in `dist/`, gitignored). Local macOS .app + versioned zip: `tools/build_macos_app.sh <version>` (no config.json inside the bundle — by design; PYINSTALLER_CONFIG_DIR override helps in sandboxes; install with `ditto dist/yt-mp3.app /Applications/yt-mp3.app`).
 
 ## API
 
